@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="tr">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -71,12 +71,40 @@
   -->
   <script>
     // Çevrimdışı çalışma: flutter_service_worker.js derleme sonrası araclar/web_sw.py ile yeniden yazılır.
+    // Yeni sürüm arka planda iner; etkinleşince yalnız haber verilir. Sayfa kendiliğinden yenilenmez: sınav sürüyor olabilir.
     if ('serviceWorker' in navigator) {
+      var surumVardi = !!navigator.serviceWorker.controller;   // ilk kurulumda haber verilmez
+      // Aynı sürüm iki kez etkinleşebilir (adresindeki ?v= değişince); önbellek adı değişmediyse haber verilmez.
+      var surumler = function () {
+        return caches.keys().then(function (k) { return k.filter(function (x) { return x.indexOf('denetim-') === 0; }).sort().join(); });
+      };
+      var acilistaki = surumler();
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!surumVardi) { surumVardi = true; return; }
+        Promise.all([acilistaki, surumler()]).then(function (s) {
+          if (s[0] !== s[1]) document.getElementById('yeni-surum').style.display = 'block';
+        });
+      });
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('flutter_service_worker.js?v=1971836127') /* Flutter's service worker is deprecated and will be removed in a future Flutter release. */.catch(function (e) { console.warn('service worker kaydedilemedi', e); });
+        navigator.serviceWorker.register('flutter_service_worker.js?v=1364976585') /* Flutter's service worker is deprecated and will be removed in a future Flutter release. */.then(function (kayit) {
+          // Ana ekrandaki uygulama günlerce kapanmadan kalabilir: öne geldiğinde en çok saatte bir sürüm sorulur.
+          var son = Date.now();
+          document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState !== 'visible' || Date.now() - son < 3600000) return;
+            son = Date.now();
+            kayit.update().catch(function () {});
+          });
+        }).catch(function (e) { console.warn('service worker kaydedilemedi', e); });
       });
     }
   </script>
+  <div id="yeni-surum" role="status" style="display:none;position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));margin:auto;max-width:460px;z-index:2147483647;background:#fff;color:#14213d;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.45);padding:12px 14px;font:15px/1.35 -apple-system,system-ui,sans-serif;">
+    <b>Yeni sürüm hazır.</b> Süren bir sınavınız varsa önce bitirin.
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
+      <button type="button" onclick="document.getElementById('yeni-surum').style.display='none'" style="border:0;background:none;color:#445;font:inherit;padding:10px 14px;">Sonra</button>
+      <button type="button" onclick="location.reload()" style="border:0;border-radius:10px;background:#14213d;color:#fff;font:inherit;font-weight:700;padding:10px 18px;">Yenile</button>
+    </div>
+  </div>
   <!-- iPhone/iPad: Safari'de açıldıysa "Ana Ekrana Ekle" yönergesi (uygulama simgesi ana ekranda görünsün diye) -->
   <div id="ios-ekle" style="display:none;position:fixed;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:2147483647;background:#fff;color:#14213d;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.45);padding:12px 40px 12px 12px;font:15px/1.35 -apple-system,system-ui,sans-serif;">
     <div style="display:flex;gap:12px;align-items:center;">
